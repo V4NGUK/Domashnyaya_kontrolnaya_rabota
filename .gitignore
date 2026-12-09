@@ -1,0 +1,10 @@
+/build*/
+/.deps/
+/.vs/
+/.vscode/
+*.user
+*.pdf
+*.zip
+*.exe
+*.obj
+*.pdb
