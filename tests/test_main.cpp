@@ -20,7 +20,13 @@ void check(bool condition, const std::string& message) {
 }
 
 void accepts(const std::string& input, const std::string& expected) {
-    const auto actual = nlohmann::json::parse(config8::convert(input));
+    std::string converted;
+    try {
+        converted = config8::convert(input);
+    } catch (const std::exception& error) {
+        throw std::runtime_error(std::format("Input {}: {}", input, error.what()));
+    }
+    const auto actual = nlohmann::json::parse(converted);
     check(actual == nlohmann::json::parse(expected), "Unexpected JSON: " + input);
 }
 
@@ -52,6 +58,37 @@ void test_literals() {
     rejects(std::string("@\"") + static_cast<char>(0xff) + "\"");
 }
 
+void test_constants() {
+    accepts("def a = 1.;", R"({"a":1})");
+    accepts("def a_2 = 2.; def b = !(a_2 1 +);", R"({"a_2":2,"b":3})");
+    accepts("def a = 3.; !(a 1 +)", "4");
+    accepts("!(10 3 -)", "7");
+    accepts("!(3 10 -)", "-7");
+    accepts("!(2 3 pow())", "8");
+    accepts("!(2 3 pow)", "8");
+    accepts("!(9 0.5 pow())", "3");
+    accepts("!(2 !(0 3 -) pow())", "0.125");
+    accepts("!(10 3 - 2 +)", "9");
+    accepts("!(!(2 3 +) !(8 3 -) +)", "10");
+    accepts("def s = @\"abc\"; def t = !(s);", R"({"s":"abc","t":"abc"})");
+    accepts("def a = [1.; [2.]]; [!(a); !(1 2 +)]", "[[1,[2]],3]");
+    accepts("def a = [!(1 2 +); [!(3 2 pow())]]; !(a)", "[3,[9]]");
+    accepts("!([1.; @\"x\"])", R"([1,"x"])");
+    accepts("!(@\"строка\")", R"("строка")");
+    accepts("!(1 /# comment #/ 2 \\ comment\n+)", "3");
+    accepts("def pow = 7.; !(pow)", "7");
+    accepts("def def = 4.; !(def)", "4");
+    for (const auto& source : {"def a = 1.", "def A = 1.;", "def _a = 1.;", "def a-b = 1.;",
+                              "defx = 1.;", "def a = 1;", "def a = 1.; def a = 2.;",
+                              "def a = !(a);", "def a = !(b); def b = 1.;", "!(missing)",
+                              "!()", "!(1 2)", "!(1 +)", "!(+)", "!(1 2 *)", "!(1 2 /)",
+                              "!(@\"x\" 2 +)", "!([] 2 -)", "!(2 @\"x\" pow())",
+                              "!(2 1024 pow())", "!(!(0 1 -) 0.5 pow())", "!(0 !(0 1 -) pow())",
+                              "!(1e2)", "!(1a)", "!(1.2.3)", "[1.] def a = 1.;", "def a = 1.; a"}) {
+        rejects(source);
+    }
+}
+
 void test_cli() {
     std::ostringstream output;
     std::ostringstream errors;
@@ -77,6 +114,7 @@ int main() {
         }
         rejects(std::string(400, '9') + ".0");
         test_literals();
+        test_constants();
         test_cli();
         std::cout << std::format("Passed: {} checks\n", checks);
         return 0;
