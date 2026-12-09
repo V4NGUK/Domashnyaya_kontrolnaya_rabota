@@ -1,6 +1,8 @@
 @echo off
 setlocal
 cd /d "%~dp0"
+set "CMAKE="
+set "VSROOT="
 where cmake >nul 2>nul
 if not errorlevel 1 (
     set "CMAKE=cmake"
@@ -19,7 +21,9 @@ if errorlevel 1 exit /b 1
 "%CMAKE%" --build build --config Release 1>&2
 if errorlevel 1 exit /b 1
 if "%~1"=="test" goto tests
-build\Release\config8.exe %*
+set "APP=build\Release\config8.exe"
+if not exist "%APP%" set "APP=build\config8.exe"
+"%APP%" %*
 exit /b %errorlevel%
 
 :tests

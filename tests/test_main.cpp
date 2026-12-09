@@ -3,6 +3,7 @@
 
 #include <format>
 #include <iostream>
+#include <random>
 #include <sstream>
 #include <stdexcept>
 #include <string>
@@ -102,6 +103,58 @@ void test_cli() {
         check(output.str().empty() && !errors.str().empty(), "CLI error streams");
     }
 }
+
+void test_boundaries() {
+    accepts("def a = 0.; def a1_ = 1.; !(a a1_ +)", "1");
+    accepts("!(0002 003 +)", "5");
+    accepts("!(0 0 pow())", "1");
+    accepts("!(0.1 0.2 +)", "0.30000000000000004");
+    accepts("[1.; /# empty #/ []]", "[1,[]]");
+    accepts("/# #/1.\\", "1");
+    accepts(R"(@" ; [] !(a) def x = 1.; ")", R"(" ; [] !(a) def x = 1.; ")");
+    accepts(std::string("@\"a") + '\0' + "b\"", R"("a\u0000b")");
+    accepts(std::string(10, '[') + "1." + std::string(10, ']'),
+            std::string(10, '[') + "1" + std::string(10, ']'));
+    accepts("def a = 1.;", R"({"a":1})");
+    rejects("!(a)");
+    const auto large = "1" + std::string(308, '0') + ".";
+    rejects("!(" + large + " " + large + " +)");
+    for (const auto& source : {"[1;;2.]", "[1.;2", "1.2.3", "1. 2.", "def a = []; trailing",
+                              "def a = 1.; def b = !(a +);", "def a = [1.; def b = 2.;];",
+                              "! (1)", "!(1", "!(2 3 pow() 4)", "!(2 3 pow() +)",
+                              "def 1a = 1.;", "def aB = 1.;", "def имя = 1.;"}) {
+        rejects(source);
+    }
+    rejects(std::string("1.") + '\0' + "2.");
+    rejects("!(" + std::string(400, '9') + ")");
+}
+
+void test_generated() {
+    std::mt19937 random(8);
+    for (int i = 0; i < 100; ++i) {
+        const auto a = random() % 1000;
+        const auto b = random() % 1000;
+        const auto c = random() % 1000;
+        accepts(std::format("!({} {} + {} -)", a, b, c),
+                std::to_string(static_cast<int>(a + b) - static_cast<int>(c)));
+    }
+    const std::string alphabet = "def ab_09.[];=!()+-@\"\\/# \r\n";
+    for (int i = 0; i < 300; ++i) {
+        std::string source;
+        const auto length = 1 + random() % 80;
+        for (size_t j = 0; j < length; ++j) {
+            source += alphabet[random() % alphabet.size()];
+        }
+        std::string output;
+        try {
+            output = config8::convert(source);
+        } catch (const std::runtime_error&) {
+            check(true, "");
+            continue;
+        }
+        check(nlohmann::json::accept(output), "Generated invalid JSON");
+    }
+}
 }
 
 int main() {
@@ -115,6 +168,8 @@ int main() {
         rejects(std::string(400, '9') + ".0");
         test_literals();
         test_constants();
+        test_boundaries();
+        test_generated();
         test_cli();
         std::cout << std::format("Passed: {} checks\n", checks);
         return 0;

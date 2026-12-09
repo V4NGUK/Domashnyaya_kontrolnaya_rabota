@@ -18,6 +18,12 @@ if(BUILD_TESTING)
     target_link_libraries(config8_tests PRIVATE config8_core)
     target_include_directories(config8_tests SYSTEM PRIVATE "${DEPENDENCY_DIR}")
     add_test(NAME unit COMMAND config8_tests)
+    add_test(NAME cli COMMAND "${CMAKE_COMMAND}"
+        "-DAPP=$<TARGET_FILE:config8>"
+        "-DPROJECT=${CMAKE_CURRENT_SOURCE_DIR}"
+        "-DWORK=${CMAKE_CURRENT_BINARY_DIR}/cli-tests/$<CONFIG>"
+        -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/cli.cmake")
+    set_tests_properties(unit cli PROPERTIES TIMEOUT 60)
 endif()
 
 foreach(target config8_core config8 config8_tests)

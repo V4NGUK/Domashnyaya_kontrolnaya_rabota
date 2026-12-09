@@ -22,12 +22,21 @@ JSON-объект констант, с ним — только итоговое 
 cmake -S . -B build
 cmake --build build --config Release
 ctest --test-dir build -C Release --output-on-failure
-build\Release\config8.exe --input input.cfg
+build\Release\config8.exe --input examples\server.cfg
 ```
 
-Windows с Visual Studio: `run.bat --input input.cfg`, тесты: `run.bat test`.
+Windows с Visual Studio: `run.bat --input examples\server.cfg`, тесты: `run.bat test`.
+В Developer PowerShell команды `cmake` и `ctest` доступны через PATH;
+`run.bat` также умеет находить CMake через Visual Studio Installer.
+В одноконфигурационной сборке исполняемый файл находится прямо в `build`.
 `-i` заменяет `--input`; `--help` выводит справку. Файл: UTF-8, до 1 МиБ, BOM допустим.
 JSON выводится в stdout, ошибки в stderr. Коды: 0 — успех, 1 — ошибка, 2 — неверные аргументы.
+Сохранение результата: `run.bat -i examples\server.cfg > result.json` (cmd).
+
+Примеры с ожидаемым JSON: [сервер](examples/server.cfg), [теплица](examples/greenhouse.cfg).
+Например, `def a = 2.; def b = !(a 3 pow());` даёт `{"a":2.0,"b":8.0}`.
+Тесты проверяют конструкции языка, вложенность, ошибки, CLI и оба примера.
+Настройки CMake: `BUILD_TESTING=OFF` отключает тесты, `DEPENDENCY_DIR` задаёт папку зависимостей.
 
 Функции: `convert` разбирает текст по PEG-грамматике и формирует JSON;
 `Evaluator::document` собирает константы, `value` обходит дерево, `expression` вычисляет стек,
