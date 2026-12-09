@@ -7,6 +7,8 @@
 #include <stdexcept>
 #include <string>
 
+#include <json.hpp>
+
 namespace {
 int checks = 0;
 
@@ -18,7 +20,8 @@ void check(bool condition, const std::string& message) {
 }
 
 void accepts(const std::string& input, const std::string& expected) {
-    check(config8::convert(input) == expected, "Unexpected JSON: " + input);
+    const auto actual = nlohmann::json::parse(config8::convert(input));
+    check(actual == nlohmann::json::parse(expected), "Unexpected JSON: " + input);
 }
 
 void rejects(const std::string& input) {
@@ -29,6 +32,24 @@ void rejects(const std::string& input) {
         return;
     }
     check(false, "Accepted invalid input: " + input);
+}
+
+void test_literals() {
+    accepts("[]", "[]");
+    accepts("[1.; 2.5; []]", "[1, 2.5, []]");
+    accepts(R"([@"текст"; [0.; [@""]]])", R"(["текст", [0, [""]]])");
+    accepts(R"(@"  spaces  ")", R"("  spaces  ")");
+    accepts(R"(@"C:\temp\file")", R"("C:\\temp\\file")");
+    accepts("@\"line\n\tend\"", R"("line\n\tend")");
+    accepts("\\ first\r\n[1.; \\ middle\n2.]\\ end", "[1, 2]");
+    accepts("/# before #/[1./# after #/; /# multi\nline #/2.]", "[1, 2]");
+    accepts(R"(@"\ /# literal #/")", R"("\\ /# literal #/")");
+    for (const auto& source : {"[1.;]", "[;1.]", "[1. 2.]", "[1.,2.]", "[1.", "1.]",
+                              "@\"open", "\"text\"", "[[];]", "/# open", "\\ only comment"}) {
+        rejects(source);
+    }
+    rejects(std::string(200, '[') + "0." + std::string(200, ']'));
+    rejects(std::string("@\"") + static_cast<char>(0xff) + "\"");
 }
 
 void test_cli() {
@@ -55,6 +76,7 @@ int main() {
             rejects(source);
         }
         rejects(std::string(400, '9') + ".0");
+        test_literals();
         test_cli();
         std::cout << std::format("Passed: {} checks\n", checks);
         return 0;

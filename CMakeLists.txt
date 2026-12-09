@@ -16,6 +16,7 @@ include(CTest)
 if(BUILD_TESTING)
     add_executable(config8_tests tests/test_main.cpp)
     target_link_libraries(config8_tests PRIVATE config8_core)
+    target_include_directories(config8_tests SYSTEM PRIVATE "${DEPENDENCY_DIR}")
     add_test(NAME unit COMMAND config8_tests)
 endif()
 
